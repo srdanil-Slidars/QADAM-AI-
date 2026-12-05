@@ -16,10 +16,10 @@ class LanguageTests(DatabaseTestCase):
         app.config['AI_PROVIDER']='local'
         with patch('qadam.llm.generate',return_value={'reply':'Hello','actions':[]}) as model:
             self.assertEqual(self.client.post('/api/chat',json={'text':'Hi','language':'en'}).status_code,200)
-            self.assertIn('OUTPUT LANGUAGE: English',model.call_args.args[0][0]['content'])
+            self.assertIn('Reply in English only.',model.call_args.args[0][0]['content'])
             self.client.post('/api/settings',json={'language':'kk'})
             self.client.post('/api/chat',json={'text':'Сәлем'})
-            self.assertIn('OUTPUT LANGUAGE: Kazakh',model.call_args.args[0][0]['content'])
+            self.assertIn('Жауапты тек қазақ тілінде жаз.',model.call_args.args[0][0]['content'])
 
     def test_missing_configuration_is_not_reported_as_local_qwen(self):
         cfg={'provider':'gemini','key':'','model':'test'}

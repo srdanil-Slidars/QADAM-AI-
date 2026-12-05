@@ -399,6 +399,12 @@ refresh().catch(()=>{
 $('#languageSelect').onchange=async event=>{
   const language=event.target.value;
   QadamI18n.set(language);
+  applyTheme(state?.settings.theme || document.documentElement.dataset.theme);
+  closeMenus();
+  document.querySelectorAll('[data-task]').forEach(input=>{
+    const task=state?.tasks.find(item=>item.id===Number(input.dataset.task));
+    if(task) input.setAttribute('aria-label',t(task.done?'Вернуть в план':'Выполнить')+': '+task.title);
+  });
   document.title=`${t(titles[page])} — Qadam AI`;
   if ($('.heading-meta')) $('.heading-meta').textContent=new Date().toLocaleDateString(QadamI18n.locale,{day:'numeric',month:'long'});
   if (state) {state.settings.language=language;try {await api('settings','POST',{language});}catch(error){toast(error.message);}}

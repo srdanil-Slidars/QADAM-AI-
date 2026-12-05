@@ -29,19 +29,19 @@ const QadamI18n = (() => {
     }
     return result===undefined ? raw : raw.slice(0,raw.indexOf(raw.trimStart()))+result+(raw.match(/\s*$/)?.[0] || '');
   }
-  const skip='script,style,textarea,[data-no-i18n],.bubble,.user-content';
+  const protectedContent='script,style,[data-no-i18n],.bubble,.user-content';
   function localize(root=document.body) {
     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const node=walker.currentNode;
-      if (node.parentElement.closest(skip)) continue;
+      if (node.parentElement.closest(protectedContent+',textarea')) continue;
       let record=originals.get(node);
       if (!record || record.last!==node.nodeValue) record={source:node.nodeValue};
       record.last=t(record.source);node.nodeValue=record.last;originals.set(node,record);
     }
     const elements=[...(root.nodeType===1?[root]:[]),...root.querySelectorAll('[placeholder],[aria-label],[title],[data-prompt]')];
     for (const el of elements) {
-      if (el.closest(skip)) continue;
+      if (el.closest(protectedContent)) continue;
       const records=attributes.get(el) || {};
       for (const attr of ['placeholder','aria-label','title','data-prompt']) {
         if (!el.hasAttribute(attr)) continue;

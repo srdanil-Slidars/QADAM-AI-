@@ -59,3 +59,15 @@ test('real page templates render tasks and do not claim that an unconfigured AI 
   assert.match(chat,/AI-помощник ещё не подключён/);
   assert.doesNotMatch(chat,/Локальная языковая модель Qwen3/);
 });
+
+test('textarea labels translate while the entered message is left intact',()=>{
+  const attrs=new Map([['aria-label','Сообщение помощнику'],['placeholder','Расскажи, что тебя волнует…']]);
+  const field={closest:selector=>selector.includes('textarea'),hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value)};
+  const inputText={nodeValue:'Мой личный текст',parentElement:field};
+  const root={nodeType:1,closest:()=>false,hasAttribute:()=>false,querySelectorAll:selector=>selector.includes('[placeholder]')?[field]:[]};
+  const context=vm.createContext({NodeFilter:{SHOW_TEXT:4},document:{body:root,documentElement:{},getElementById:()=>null,createTreeWalker:()=>{let read=false;return {currentNode:inputText,nextNode(){if(read)return false;read=true;return true;}};}}});
+  vm.runInContext(fs.readFileSync('static/i18n.js','utf8')+"\nQadamI18n.set('kk',false);",context);
+  assert.equal(attrs.get('aria-label'),'Көмекшіге хабарлама');
+  assert.equal(attrs.get('placeholder'),'Сені не алаңдататынын айт…');
+  assert.equal(inputText.nodeValue,'Мой личный текст');
+});

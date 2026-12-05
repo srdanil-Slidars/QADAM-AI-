@@ -11,10 +11,12 @@ class LLMTests(DatabaseTestCase):
         app.config['AI_PROVIDER']='local'
 
     def test_proposal_requires_owner_confirmation_and_executes_once(self):
-        with patch('qadam.llm.generate',return_value={'reply':'Предлагаю добавить задачу.', 'actions':[{'kind':'add_task','arguments':{'title':'Два тезиса'}}]}):
+        with patch('qadam.llm.generate',return_value={'reply':'Я уже добавил задачу.', 'actions':[{'kind':'add_task','arguments':{'title':'Два тезиса'}}]}):
             before=self.client.get('/api/state').json
             result=self.client.post('/api/chat',json={'text':'Добавь два тезиса'}).json
         action=result['actions'][0]['id']
+        self.assertNotIn('Я уже добавил',result['reply'])
+        self.assertIn('Изменения ещё не выполнены',result['reply'])
         self.assertEqual(len(self.client.get('/api/state').json['tasks']),len(before['tasks']))
         other=app.test_client()
         self.assertEqual(other.post(f'/api/ai/actions/{action}/confirm',json={}).status_code,404)
