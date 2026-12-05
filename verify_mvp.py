@@ -1,7 +1,8 @@
 """Exercise the complete MVP over HTTP with the real configured model.
 
-Uses disposable synthetic accounts on a local server. Never accesses the
-developer's personal profile. Start run_local.py first. No AI mocks or TopicNet.
+Uses disposable synthetic accounts locally, or on the exact Slidar HTTPS host
+with --allow-slidar. Never accesses the developer's personal profile. Start
+run_local.py for local checks. No AI mocks or TopicNet.
 """
 import argparse
 import http.cookiejar
@@ -30,9 +31,12 @@ class Client:
             raise RuntimeError(f'{method} {path}: HTTP {error.code}: {reason}') from None
 
 
-def verify(base, report_path):
-    if urlparse(base).hostname not in ('127.0.0.1','localhost','::1'):
-        raise ValueError('This verification creates test accounts. Only localhost is permitted.')
+def verify(base, report_path, *, allow_slidar=False):
+    target=urlparse(base)
+    local=target.hostname in ('127.0.0.1','localhost','::1')
+    slidar=target.scheme=='https' and target.netloc=='slidar.pythonanywhere.com' and target.path in ('','/')
+    if not local and not (allow_slidar and slidar):
+        raise ValueError('Remote test accounts require --allow-slidar and the exact Slidar HTTPS host.')
     report={'base':base,'real_model':True,'checks':[],'conversations':[],'status':'running'}
     start=time.time()
 
@@ -57,7 +61,10 @@ def verify(base, report_path):
     try:
         cfg=student.call('state')['ai']
         check('AI configuration present',cfg['configured'])
-        check('Local provider: no cloud transmission',cfg['provider']=='local')
+        check('Configured language-model provider',cfg['provider'] in ('local','gemini'))
+        if cfg['cloud']:
+            student.call('settings','POST',{'ai_cloud_consent':True})
+            check('Cloud consent saved for synthetic test data')
         curator.call('auth/register','POST',{'name':'Тестовый куратор','email':'curator-'+suffix+'@qadam.example','password':password,'role':'curator','university':'Тестовый университет','group':'Тестовая группа'})
         student.call('auth/register','POST',{'name':'Артём — вымышленный студент','email':email,'password':password,'role':'student'})
         check('Student and curator accounts created')
@@ -114,5 +121,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--base',default='http://127.0.0.1:5000')
     parser.add_argument('--report',type=Path,default=Path('tmp/mvp-verification.json'))
+    parser.add_argument('--allow-slidar',action='store_true',help='Explicitly permit synthetic accounts on the published Slidar site')
     args=parser.parse_args()
-    verify(args.base.rstrip('/'),args.report)
+    verify(args.base.rstrip('/'),args.report,allow_slidar=args.allow_slidar)

@@ -30,10 +30,22 @@ const articles = [
 ];
 
 async function api(url, method='GET', data) {
-  const response = await fetch(`/api/${url}`, {method, headers:{'Content-Type':'application/json'}, ...(method !== 'GET' ? {body:JSON.stringify(data ?? {})} : {})});
-  const result = await response.json();
-  if (!response.ok) throw Error(t(result.error || 'Не удалось выполнить действие'));
-  return result;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),url==='chat'?105000:30000);
+  try {
+    const response = await fetch(`/api/${url}`, {method,signal:controller.signal,headers:{'Content-Type':'application/json'}, ...(method !== 'GET' ? {body:JSON.stringify(data ?? {})} : {})});
+    let result;
+    try {result=await response.json();} catch (error) {
+      if(error.name==='AbortError') throw error;
+      throw Error(t('Сервер вернул непонятный ответ. Попробуй обновить страницу.'));
+    }
+    if (!response.ok) throw Error(t(result.error || 'Не удалось выполнить действие'));
+    return result;
+  } catch(error) {
+    if(error.name==='AbortError') throw Error(t('Сервер долго отвечает. Обнови раздел и проверь результат перед повторной отправкой.'));
+    if(error instanceof TypeError) throw Error(t('Не удалось связаться с сервером. Проверь подключение и попробуй снова.'));
+    throw error;
+  } finally {clearTimeout(timer);}
 }
 function toast(message) {
   $('#toast').textContent = t(message);

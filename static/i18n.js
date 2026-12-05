@@ -354,6 +354,9 @@ AI-переписка, личные заметки и контакты студ�
 Проверь подключение к Flask и попробуй обновить страницу.|Қосылымды тексеріп, бетті жаңартып көр.|Check your connection and try refreshing the page.
 Попробовать снова|Қайталап көру|Try again
 Не удалось выполнить действие|Әрекетті орындау мүмкін болмады|Couldn't complete the action
+Сервер вернул непонятный ответ. Попробуй обновить страницу.|Сервер түсініксіз жауап қайтарды. Бетті жаңартып көр.|The server returned an unexpected response. Try refreshing the page.
+Сервер долго отвечает. Обнови раздел и проверь результат перед повторной отправкой.|Сервер ұзақ жауап беріп жатыр. Қайта жібермес бұрын бөлімді жаңартып, нәтижені тексер.|The server is taking too long. Refresh this section and check the result before sending again.
+Не удалось связаться с сервером. Проверь подключение и попробуй снова.|Сервермен байланысу мүмкін болмады. Қосылымды тексеріп, қайталап көр.|Couldn't reach the server. Check your connection and try again.
 Укажи корректную почту.|Дұрыс пошта мекенжайын көрсет.|Enter a valid email address.
 Пароль должен содержать от 10 до 128 символов.|Құпиясөз 10–128 таңбадан тұруы керек.|The password must contain 10–128 characters.
 Укажи имя и выбери роль.|Есіміңді көрсетіп, рөлді таңда.|Enter your name and choose a role.
