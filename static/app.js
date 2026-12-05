@@ -77,9 +77,13 @@ async function refresh() {
 function heading(title, subtitle, eyebrow='Твоё пространство') {
   return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1 tabindex="-1">${title}</h1><p>${subtitle}</p></div><span class="heading-meta">${new Date().toLocaleDateString(QadamI18n.locale,{day:'numeric',month:'long'})}</span></div>`;
 }
+function taskAccessibleLabel(task) {
+  const title=starterTasks.has(task.category+':'+task.title)?t(task.title):task.title;
+  return t(task.done?'Вернуть в план':'Выполнить')+': '+title;
+}
 function tasksHTML(limit) {
   const tasks = limit ? [...state.tasks.filter(t=>!t.done), ...state.tasks.filter(t=>t.done)].slice(0,limit) : state.tasks;
-  return tasks.map(t => `<label class="task ${t.done?'done':''}"><input class="task-check" type="checkbox" data-task="${t.id}" ${t.done?'checked':''} aria-label="${QadamI18n.t(t.done?'Вернуть в план':'Выполнить')}: ${esc(t.title)}" data-no-i18n><span class="task-body"><span class="task-title" ${starterTasks.has(t.category+':'+t.title)?'':'data-no-i18n'}>${esc(t.title)}</span><span class="task-tag">${esc(t.category)}</span></span></label>`).join('') || '<div class="empty">Твой план пока пуст. Добавь один небольшой шаг.</div>';
+  return tasks.map(t => `<label class="task ${t.done?'done':''}"><input class="task-check" type="checkbox" data-task="${t.id}" ${t.done?'checked':''} aria-label="${esc(taskAccessibleLabel(t))}" data-no-i18n><span class="task-body"><span class="task-title" ${starterTasks.has(t.category+':'+t.title)?'':'data-no-i18n'}>${esc(t.title)}</span><span class="task-tag">${esc(t.category)}</span></span></label>`).join('') || '<div class="empty">Твой план пока пуст. Добавь один небольшой шаг.</div>';
 }
 function progressHTML() {
   const done = state.tasks.filter(t=>t.done).length;
@@ -378,9 +382,11 @@ $('#themeToggle').onclick=async()=>{
   toggle.disabled=true;
   const previous=state.settings.theme;
   const theme=previous==='dark'?'light':'dark';
+  // Keep language changes consistent with the visible theme while saving.
+  state.settings.theme=theme;
   applyTheme(theme);
-  try {await api('settings','POST',{theme});state.settings.theme=theme;}
-  catch(error){applyTheme(previous);toast(error.message);}
+  try {await api('settings','POST',{theme});}
+  catch(error){state.settings.theme=previous;applyTheme(previous);toast(error.message);}
   finally{toggle.disabled=false;}
 };
 $('#mobileMenu').onclick=()=>{
@@ -415,7 +421,7 @@ $('#languageSelect').onchange=async event=>{
   closeMenus();
   document.querySelectorAll('[data-task]').forEach(input=>{
     const task=state?.tasks.find(item=>item.id===Number(input.dataset.task));
-    if(task) input.setAttribute('aria-label',t(task.done?'Вернуть в план':'Выполнить')+': '+task.title);
+    if(task) input.setAttribute('aria-label',taskAccessibleLabel(task));
   });
   document.title=`${t(titles[page])} — Qadam AI`;
   if ($('.heading-meta')) $('.heading-meta').textContent=new Date().toLocaleDateString(QadamI18n.locale,{day:'numeric',month:'long'});
