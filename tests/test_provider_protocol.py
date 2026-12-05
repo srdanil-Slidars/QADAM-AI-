@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 from configure_ai import diagnose
-from qadam.llm import parse_response, AIUnavailable
+from qadam.llm import parse_response, AIUnavailable, generate, consolidate_system_messages
 
 
 class ProviderProtocolTests(unittest.TestCase):
@@ -35,3 +35,33 @@ class ProviderProtocolTests(unittest.TestCase):
         self.assertIn('application_task',output.getvalue())
         self.assertNotIn('SECRET_KEY',output.getvalue())
         self.assertNotIn('PRIVATE_REPLY',output.getvalue())
+
+    def test_single_system_slot_provider_receives_rules_and_context(self):
+        messages=[{'role':'system','content':'Return JSON with reply and actions.'},
+                  {'role':'system','content':'APP_CONTEXT_DATA: {"tasks":[]}'},
+                  {'role':'user','content':'Add a task'}]
+        original=json.dumps(messages)
+        cfg={'provider':'gemini','key':'test-only','model':'test','url':'https://example.invalid'}
+
+        def provider(req,timeout):
+            payload=json.loads(req.data)
+            systems=[m for m in payload['messages'] if m['role']=='system']
+            self.assertEqual(len(systems),1)
+            # Reproduce the observed failure: a single-slot adapter uses only
+            # the last system message. Rules must survive that conversion.
+            last=systems[-1]['content']
+            self.assertIn('APP_CONTEXT_DATA',last)
+            self.assertIn('reply and actions',last)
+            self.assertEqual(payload['messages'][-1],messages[-1])
+            return io.BytesIO(json.dumps(self.response('{"reply":"Ready","actions":[]}')).encode())
+
+        with patch('qadam.llm.urlopen',side_effect=provider):
+            self.assertEqual(generate(messages,cfg)['reply'],'Ready')
+        self.assertEqual(json.dumps(messages),original)
+
+    def test_consolidation_preserves_history_and_works_without_system_turns(self):
+        history=[{'role':'user','content':'A'},{'role':'assistant','content':'B'},{'role':'user','content':'C'}]
+        self.assertEqual(consolidate_system_messages(history),history)
+        combined=consolidate_system_messages([{'role':'system','content':'Rules'},*history,{'role':'system','content':'Context'}])
+        self.assertEqual(combined[0]['content'],'Rules\n\nContext')
+        self.assertEqual(combined[1:],history)

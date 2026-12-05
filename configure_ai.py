@@ -30,9 +30,11 @@ def diagnose(cfg):
     print('Model:',cfg['model'])
     for name,messages in cases:
         try:
-            result=generate(messages,cfg)
+            metadata={}
+            result=generate(messages,cfg,diagnostics=metadata)
             print(json.dumps({'case':name,'ok':True,'reply_chars':len(result['reply']),
-                              'action_count':len(result.get('actions',[])) if isinstance(result.get('actions',[]),list) else None}))
+                              'action_count':len(result.get('actions',[])) if isinstance(result.get('actions',[]),list) else None,
+                              'metadata':metadata}))
         except AIUnavailable as error:print(json.dumps({'case':name,'ok':False,'code':error.code,'metadata':error.details}))
 
 
