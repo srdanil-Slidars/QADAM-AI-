@@ -55,6 +55,8 @@ function toast(message) {
 }
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  const browserTheme=document.querySelector('meta[name="theme-color"]');
+  if(browserTheme)browserTheme.content=theme==='dark'?'#100d17':'#faf9fe';
   try { localStorage.setItem('qadam-theme', theme); } catch (_) {}
   const toggle = $('#themeToggle');
   toggle.innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
