@@ -30,6 +30,20 @@ const QadamI18n = (() => {
     return result===undefined ? raw : raw.slice(0,raw.indexOf(raw.trimStart()))+result+(raw.match(/\s*$/)?.[0] || '');
   }
   const protectedContent='script,style,[data-no-i18n],.bubble,.user-content';
+  function formatDate(value,options) {
+    const date=new Date(value);
+    if (language==='kk' && options.month==='long') {
+      // Some browser runtimes lack Kazakh month data and show placeholders such as M12.
+      const months=['қаңтар','ақпан','наурыз','сәуір','мамыр','маусым','шілде','тамыз','қыркүйек','қазан','қараша','желтоқсан'];
+      const parts=[];
+      if(options.day)parts.push(String(date.getDate()));
+      parts.push(months[date.getMonth()]);
+      if(options.year)parts.push(String(date.getFullYear()));
+      const time=options.hour?`, ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`:'';
+      return parts.join(' ')+time;
+    }
+    return date.toLocaleString({ru:'ru-RU',kk:'kk-KZ',en:'en-GB'}[language],options);
+  }
   function localize(root=document.body) {
     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
@@ -52,8 +66,8 @@ const QadamI18n = (() => {
       attributes.set(el,records);
     }
     document.documentElement.lang=language;
-    for (const el of root.querySelectorAll('[data-local-date]')) el.textContent=new Date(el.dataset.localDate+'T12:00:00').toLocaleDateString({ru:'ru-RU',kk:'kk-KZ',en:'en-GB'}[language],{day:'numeric',month:'long',year:'numeric'});
-    for (const el of root.querySelectorAll('[data-local-timestamp]')) el.textContent=new Date(el.dataset.localTimestamp).toLocaleString({ru:'ru-RU',kk:'kk-KZ',en:'en-GB'}[language],{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+    for (const el of root.querySelectorAll('[data-local-date]')) el.textContent=formatDate(el.dataset.localDate+'T12:00:00',{day:'numeric',month:'long',year:'numeric'});
+    for (const el of root.querySelectorAll('[data-local-timestamp]')) el.textContent=formatDate(el.dataset.localTimestamp,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
     const selector=document.getElementById('languageSelect');
     if (selector) selector.value=language;
   }
@@ -63,7 +77,7 @@ const QadamI18n = (() => {
     if (persist) {saved=next;try {localStorage.setItem('qadam-language',next);} catch (_) {}}
     localize();
   }
-  return {add,t,localize,set,get language(){return language;},get hasPreference(){return languages.includes(saved);},get locale(){return {ru:'ru-RU',kk:'kk-KZ',en:'en-GB'}[language];}};
+  return {add,t,localize,set,formatDate,get language(){return language;},get hasPreference(){return languages.includes(saved);},get locale(){return {ru:'ru-RU',kk:'kk-KZ',en:'en-GB'}[language];}};
 })();
 const t = value => QadamI18n.t(value);
 
@@ -285,7 +299,7 @@ Enter — отправить, Shift + Enter — новая строка. Чат 
 Что повлияло на твой день?|Күніңе не әсер етті?|What affected your day?
 Необязательно|Міндетті емес|Optional
 Можно написать пару слов|Бірнеше сөз жазуға болады|A few words are enough
-Повторная отметка обновит запись за сегодня. Она привязана к профилю этого браузера.|Қайта белгілеу бүгінгі жазбаны жаңартады. Ол осы браузердің профиліне байланысты.|Checking in again updates today's entry. It is linked to this browser's profile.
+Повторная отметка обновит запись за сегодня. Данные сохраняются в твоём пространстве.|Қайта белгілеу бүгінгі жазбаны жаңартады. Деректер сенің кеңістігіңде сақталады.|Checking in again updates today's entry. Your data is saved in your space.
 Сохранить отметку|Белгіні сақтау|Save check-in
 Новое|Жаңа|New
 В работе|Қаралуда|In progress
@@ -302,6 +316,7 @@ Enter — отправить, Shift + Enter — новая строка. Чат 
 Поддержка рядом|Қолдау жаныңда|Support is close by
 Сначала присоединись к группе по коду своего куратора.|Алдымен кураторыңның коды арқылы топқа қосыл.|First, join your group using your curator's code.
 Присоединиться к группе|Топқа қосылу|Join a group
+Ты в группе своего куратора. Здесь можно отправить обращение и прочитать ответ.|Сен кураторыңның тобына қосылдың. Мұнда өтініш жіберіп, жауабын оқуға болады.|You have joined your curator's group. Send a request and read the reply here.
 Показывать куратору последнюю оценку настроения и стресса. Заметки и AI-переписка остаются личными.|Кураторға көңіл күй мен күйзелістің соңғы бағасын көрсету. Жазбалар мен AI хат алмасуы жеке қалады.|Share your latest mood and stress ratings with your curator. Notes and AI conversations stay private.
 Выйти из группы|Топтан шығу|Leave group
 Код от куратора|Куратор берген код|Curator's invite code

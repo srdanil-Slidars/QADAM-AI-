@@ -4,6 +4,7 @@ import secrets
 from flask import Blueprint, g, jsonify, request
 from .accounts import require_user
 from .db import db
+from .group_labels import clean_group_label
 
 campus=Blueprint('campus',__name__,url_prefix='/api')
 
@@ -68,8 +69,8 @@ def curator_state():
 @require_user('curator')
 def update_group():
     data=request.get_json()
-    name=str(data.get('name','')).strip()[:100]
-    university=str(data.get('university','')).strip()[:100]
+    name=clean_group_label(str(data.get('name',''))).strip()[:100]
+    university=clean_group_label(str(data.get('university',''))).strip()[:100]
     if not name or not university:
         return jsonify(error='Укажи университет и название группы.'),400
     with db() as c:

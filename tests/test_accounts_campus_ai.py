@@ -90,3 +90,11 @@ class WorkflowTests(DatabaseTestCase):
         self.client.post('/api/settings',json={'role':'curator'})
         self.assertEqual(self.client.get('/api/state').json['user']['role'],'student')
         self.assertEqual(self.client.post('/api/curator/resources',json={'title':'x','body':'y'}).status_code,403)
+
+    def test_saving_old_group_form_values_removes_only_its_generated_wrapper(self):
+        self.register(self.client,'curator@example.com','curator')
+        code=self.client.get('/api/curator').json['group']['invite_code']
+        response=self.client.post('/api/curator/group',json={'name':'<span data-no-i18n>AI Sana</span>','university':'<span data-no-i18n>SKU &amp; AI</span>'})
+        self.assertEqual(response.status_code,200)
+        group=self.client.get('/api/curator').json['group']
+        self.assertEqual((group['name'],group['university'],group['invite_code']),('AI Sana','SKU & AI',code))

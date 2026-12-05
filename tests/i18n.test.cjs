@@ -71,3 +71,29 @@ test('textarea labels translate while the entered message is left intact',()=>{
   assert.equal(attrs.get('placeholder'),'Сені не алаңдататынын айт…');
   assert.equal(inputText.nodeValue,'Мой личный текст');
 });
+
+test('Kazakh dates use readable month names even with limited browser locale data',()=>{
+  const i=load();i.set('kk',false);
+  for(const [month,name] of [[1,'қаңтар'],[6,'маусым'],[7,'шілде'],[12,'желтоқсан']]){
+    const date=`2026-${String(month).padStart(2,'0')}-05T12:30:00`;
+    assert.equal(i.formatDate(date,{day:'numeric',month:'long',year:'numeric'}),`5 ${name} 2026`);
+    assert.equal(i.formatDate(date,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),`5 ${name}, 12:30`);
+  }
+});
+
+test('curator group inputs contain escaped text values instead of protected HTML wrappers',()=>{
+  const root={nodeType:1,querySelectorAll:()=>[],closest:()=>false,hasAttribute:()=>false};
+  const context=vm.createContext({NodeFilter:{SHOW_TEXT:4},document:{body:root,documentElement:{},getElementById:()=>null,createTreeWalker:()=>({nextNode:()=>false})}});
+  vm.runInContext(fs.readFileSync('static/i18n.js','utf8'),context);
+  const source=fs.readFileSync('static/app.js','utf8');
+  vm.runInContext(source.slice(0,source.indexOf("document.addEventListener('click'")),context);
+  vm.runInContext(`state={user:{role:'curator'},campus:{group:{name:'AI Sana <демо>',university:'SKU "Demo" & AI',invite_code:'ABC123'},students:[],resources:[]},requests:[]};`,context);
+  const html=vm.runInContext('curator()',context);
+  assert.match(html,/id="groupUniversity"[^>]*value="SKU &quot;Demo&quot; &amp; AI"/);
+  assert.match(html,/id="groupName"[^>]*value="AI Sana &lt;демо&gt;"/);
+  assert.doesNotMatch(html,/value="<span/);
+  vm.runInContext(`state.user.role='student';state.membership=state.campus.group;`,context);
+  const support=vm.runInContext('support()',context);
+  assert.match(support,/Ты в группе своего куратора/);
+  assert.doesNotMatch(support,/Сначала присоединись к группе/);
+});
