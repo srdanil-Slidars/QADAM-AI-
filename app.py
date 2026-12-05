@@ -115,7 +115,8 @@ def chat():
     try:
         result=respond(text,g.profile_id,g.user,language=(request.get_json(silent=True) or {}).get('language'))
     except AIUnavailable as error:
-        return jsonify(error=str(error)),503
+        app.logger.warning('AI request failed: code=%s metadata=%s',error.code,json.dumps(error.details))
+        return jsonify(error=str(error),error_code=error.code),503
     except (OSError,ValueError,KeyError):
         app.logger.exception('Integrated assistant could not load its model or knowledge')
         return jsonify(error='Помощник временно недоступен. Попробуй позже.'),503

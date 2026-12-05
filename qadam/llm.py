@@ -9,7 +9,48 @@ from .db import db
 from .llm_actions import propose
 
 ROOT=Path(__file__).resolve().parent.parent
-class AIUnavailable(RuntimeError):pass
+class AIUnavailable(RuntimeError):
+    def __init__(self,message,*,code='unavailable',details=None):
+        super().__init__(message)
+        self.code=code
+        self.details=details or {}
+
+
+def response_summary(data):
+    """Allowlisted metadata only: no prompts, generated text, headers or keys."""
+    choices=data.get('choices',[]) if isinstance(data,dict) else []
+    choice=choices[0] if isinstance(choices,list) and choices and isinstance(choices[0],dict) else {}
+    message=choice.get('message',{})
+    message=message if isinstance(message,dict) else {}
+    content=message.get('content')
+    finish=choice.get('finish_reason')
+    result={'choice_count':len(choices) if isinstance(choices,list) else 0,
+            'finish_reason':finish if finish in ('stop','length','content_filter','tool_calls',None) else 'other',
+            'content_type':type(content).__name__,'content_chars':len(content) if isinstance(content,str) else 0}
+    usage=data.get('usage',{}) if isinstance(data,dict) else {}
+    if isinstance(usage,dict):
+        for name in ('prompt_tokens','completion_tokens','total_tokens'):
+            if type(usage.get(name)) is int:result[name]=usage[name]
+    return result
+
+
+def parse_response(data):
+    summary=response_summary(data)
+    if summary['finish_reason']=='length':
+        raise AIUnavailable('Модель не завершила ответ из-за ограничения длины. Попробуй более короткий запрос.',code='output_truncated',details=summary)
+    try:text=data['choices'][0]['message']['content']
+    except (KeyError,IndexError,TypeError):text=None
+    if not isinstance(text,str) or not text.strip():
+        raise AIUnavailable('Модель не вернула текст ответа. Администратору нужно проверить подключение.',code='empty_model_content',details=summary)
+    text=text.strip()
+    if text.startswith('```json\n') and text.endswith('```'):text=text[8:-3].strip()
+    elif text.startswith('```\n') and text.endswith('```'):text=text[4:-3].strip()
+    try:parsed=json.loads(text)
+    except ValueError:
+        raise AIUnavailable('Модель вернула ответ в неподходящем формате. Попробуй ещё раз.',code='invalid_reply_json',details=summary) from None
+    if not isinstance(parsed,dict) or not isinstance(parsed.get('reply'),str) or not parsed['reply'].strip():
+        raise AIUnavailable('Модель вернула ответ в неподходящем формате. Попробуй ещё раз.',code='invalid_reply_schema',details=summary)
+    return parsed
 
 def config():
     stored={}
@@ -66,20 +107,17 @@ def generate(messages,cfg):
     try:
         with urlopen(Request(cfg['url'],data=json.dumps(payload,ensure_ascii=False).encode(),headers=headers),timeout=90) as response:
             data=json.load(response)
-        text=data['choices'][0]['message']['content']
-        parsed=json.loads(text)
-        if not isinstance(parsed,dict) or not isinstance(parsed.get('reply'),str) or not parsed['reply'].strip():raise ValueError('Invalid LLM reply')
-        return parsed
+        return parse_response(data)
     except HTTPError as error:
         messages={
             401:'AI-провайдер отклонил ключ. Администратору нужно проверить подключение.',
             403:'AI-провайдер запретил доступ. Проверь ключ, разрешения и доступность сервиса в регионе аккаунта.',
             404:'Выбранная AI-модель недоступна. Администратору нужно изменить модель в настройках подключения.',
             429:'Лимит AI-провайдера исчерпан. Попробуй позже или проверь квоту аккаунта.'}
-        raise AIUnavailable(messages.get(error.code,'AI-провайдер отклонил запрос. Администратору нужно проверить настройки подключения.')) from error
+        raise AIUnavailable(messages.get(error.code,'AI-провайдер отклонил запрос. Администратору нужно проверить настройки подключения.'),code='http_'+str(error.code),details={'http_status':error.code}) from error
     except (URLError,TimeoutError,OSError,ValueError,KeyError,TypeError,IndexError) as error:
         # Do not forward provider response bodies or keys to the browser.
-        raise AIUnavailable('Не удалось получить ответ языковой модели. Проверь запуск локального AI или настройки облачного подключения.') from error
+        raise AIUnavailable('Не удалось получить ответ языковой модели. Проверь запуск локального AI или настройки облачного подключения.',code='transport_or_response_error',details={'exception_type':type(error).__name__}) from error
 
 def respond(text,profile_id,user,language=None):
     cfg=config()

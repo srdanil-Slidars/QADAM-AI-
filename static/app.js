@@ -335,7 +335,7 @@ document.addEventListener('click',async event=>{
   } catch (error) { toast(error.message); }
 });
 document.addEventListener('change',async event=>{
-  if (event.target.id==='cloudConsent') {try {await api('settings','POST',{ai_cloud_consent:event.target.checked});await refresh();}catch(error){event.target.checked=!event.target.checked;toast(error.message);}return;}
+  if (event.target.id==='cloudConsent') {const control=event.target;control.disabled=true;try {await api('settings','POST',{ai_cloud_consent:control.checked});state.settings.ai_cloud_consent=control.checked;}catch(error){control.checked=!control.checked;toast(error.message);}finally{control.disabled=false;}return;}
   if (event.target.id==='shareCheckins') {
     const control=event.target;control.disabled=true;
     try {await api('membership','PATCH',{share_checkins:control.checked});await refresh();toast('Настройка доступа сохранена');}
